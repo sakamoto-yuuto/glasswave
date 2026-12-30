@@ -19,7 +19,7 @@ const {
 
 const INDEX_HTML = path.join(__dirname, '..', 'public', 'index.html');
 
-const sseClients = new Set();
+const sseClients = new Map(); // res -> { id, connectedAt }
 const streamTokens = new Map(); // token -> { track, id, audio, created }
 const jobs = new Map();
 const inFlightPaths = new Set();
@@ -67,9 +67,32 @@ const state = {
   seekId: 0,
   seekTo: null,
   error: null,
+  audioClientId: null,
   uiClients: 0,
   updatedAt: Date.now(),
 };
+
+function hasSseClientId(clientId) {
+  if (!clientId) return false;
+  for (const meta of sseClients.values()) {
+    if (meta.id === clientId) return true;
+  }
+  return false;
+}
+
+function ensureAudioClient(preferredId = null) {
+  if (preferredId && hasSseClientId(preferredId)) {
+    state.audioClientId = preferredId;
+    return;
+  }
+  if (state.audioClientId && hasSseClientId(state.audioClientId)) return;
+  // 优先选择最近连接的活跃页面作为唯一发声端
+  let newest = null;
+  for (const meta of sseClients.values()) {
+    if (!newest || meta.connectedAt > newest.connectedAt) newest = meta;
+  }
+  state.audioClientId = newest ? newest.id : null;
+}
 
 function publicTrack(track) {
   if (!track) return null;
@@ -137,6 +160,7 @@ function snapshot() {
     seekId: state.seekId,
     seekTo: state.seekTo,
     error: state.error,
+    audioClientId: state.audioClientId,
     uiClients: sseClients.size,
     baseUrl: config.BASE_URL,
     downloadDir: config.DOWNLOAD_DIR,
@@ -147,7 +171,7 @@ function snapshot() {
 function broadcast(eventName = 'state', dataObj = null) {
   if (!sseClients.size) return;
   const payload = `event: ${eventName}\ndata: ${JSON.stringify(dataObj ?? snapshot())}\n\n`;
-  for (const res of [...sseClients]) {
+  for (const res of [...sseClients.keys()]) {
     try {
       res.write(payload);
     } catch {
@@ -1205,14 +1229,24 @@ async function handleRequest(req, res) {
     if (sseClients.size >= MAX_SSE_CLIENTS) {
       return sendJson(res, 503, { error: 'SSE 连接数已达上限' });
     }
+    const rawCid = String(url.searchParams.get('clientId') || '').trim();
+    const clientId = /^[a-zA-Z0-9_-]{4,64}$/.test(rawCid)
+      ? rawCid
+      : `cli_${crypto.randomBytes(6).toString('hex')}`;
     res.statusCode = 200;
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
     res.flushHeaders?.();
-    sseClients.add(res);
+    sseClients.set(res, { id: clientId, connectedAt: Date.now() });
     state.uiClients = sseClients.size;
+    // 只有当前没有发声端时才自动指定；已有其他标签页在发声则新标签页保持静音遥控，绝不重音
+    const prevLeader = state.audioClientId;
+    ensureAudioClient();
     res.write(`event: state\ndata: ${JSON.stringify(snapshot())}\n\n`);
+    if (prevLeader !== state.audioClientId) {
+      bump({ persist: false });
+    }
     const ping = setInterval(() => {
       try {
         res.write(': ping\n\n');
@@ -1223,8 +1257,14 @@ async function handleRequest(req, res) {
     ping.unref?.();
     const cleanup = () => {
       clearInterval(ping);
+      if (!sseClients.has(res)) return;
       sseClients.delete(res);
       state.uiClients = sseClients.size;
+      const oldLeader = state.audioClientId;
+      ensureAudioClient();
+      if (oldLeader !== state.audioClientId) {
+        bump({ persist: false });
+      }
     };
     req.on('close', cleanup);
     res.on('error', cleanup);
@@ -1253,9 +1293,20 @@ async function handleRequest(req, res) {
   }
 
   const body = await readJson(req);
+  const reqClientId = typeof body.clientId === 'string' && /^[a-zA-Z0-9_-]{4,64}$/.test(body.clientId)
+    ? body.clientId
+    : null;
+
+  // 显式接管唯一发声端
+  if (pathname === '/api/player/claim-audio') {
+    if (reqClientId) ensureAudioClient(reqClientId);
+    bump({ persist: false });
+    return sendJson(res, 200, snapshot());
+  }
 
   // --- Player controls ---
   if (pathname === '/api/player/play') {
+    if (reqClientId) ensureAudioClient(reqClientId);
     let queue;
     let index = Number(body.index) || 0;
     if (Array.isArray(body.queue) && body.queue.length) {
@@ -1288,6 +1339,7 @@ async function handleRequest(req, res) {
     return sendJson(res, 200, snapshot());
   }
   if (pathname === '/api/player/resume') {
+    if (reqClientId) ensureAudioClient(reqClientId);
     if (!state.current) {
       if (state.queue.length) {
         const out = await playQueue(state.queue, Math.max(0, state.index));
@@ -1312,12 +1364,15 @@ async function handleRequest(req, res) {
     return sendJson(res, 200, snapshot());
   }
   if (pathname === '/api/player/next') {
+    if (reqClientId) ensureAudioClient(reqClientId);
     return sendJson(res, 200, await next());
   }
   if (pathname === '/api/player/prev') {
+    if (reqClientId) ensureAudioClient(reqClientId);
     return sendJson(res, 200, await prev());
   }
   if (pathname === '/api/player/seek') {
+    if (reqClientId) ensureAudioClient(reqClientId);
     if (!state.current) return sendJson(res, 400, { error: '当前没有歌曲' });
     const pos = clamp(Number(body.position) || 0, 0, Number(state.current.duration) || 24 * 3600);
     state.position = pos;
@@ -1346,11 +1401,20 @@ async function handleRequest(req, res) {
     return sendJson(res, 200, snapshot());
   }
   if (pathname === '/api/player/report') {
+    if (state.audioClientId && reqClientId && reqClientId !== state.audioClientId) {
+      return sendJson(res, 200, { ok: true, ignored: true });
+    }
     const pos = Number(body.position);
-    if (Number.isFinite(pos) && pos >= 0) state.position = pos;
+    if (Number.isFinite(pos) && pos >= 0) {
+      state.position = pos;
+      state.updatedAt = Date.now();
+    }
     return sendJson(res, 200, { ok: true });
   }
   if (pathname === '/api/player/ended') {
+    if (state.audioClientId && reqClientId && reqClientId !== state.audioClientId) {
+      return sendJson(res, 200, snapshot());
+    }
     return sendJson(res, 200, await next({ fromEnded: true }));
   }
 
@@ -1401,6 +1465,7 @@ async function handleRequest(req, res) {
   }
 
   if (pathname === '/api/queue/jump') {
+    if (reqClientId) ensureAudioClient(reqClientId);
     if (!state.queue.length) return sendJson(res, 400, { error: '播放队列为空' });
     let idx = Number(body.index);
     if (!Number.isInteger(idx) && body.uid) {

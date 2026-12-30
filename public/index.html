@@ -2817,6 +2817,24 @@
   let activeEventSource = null;
   let isOnline = false;
 
+  // 唯一标签页标识 + 跨标签页防重音互斥通道
+  const myClientId = `cli_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const tabChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('glasswave_audio_lock') : null;
+  let mirrorPositionTimer = null;
+  let isAudioOwner = true;
+
+  if (tabChannel) {
+    tabChannel.onmessage = (ev) => {
+      if (ev.data?.type === 'claim' && ev.data.id !== myClientId && engineMode === 'browser') {
+        if (bRuntime.isPlaying) {
+          bRuntime.isPlaying = false;
+          audio.pause();
+          emitBrowserState();
+        }
+      }
+    };
+  }
+
   // Dynamic Backend API Base URL (seamless on both localhost and github.io)
   function isLocalServed() {
     const h = location.hostname;
@@ -4024,10 +4042,11 @@
 
   async function post(path, body) {
     if (engineMode === 'browser') return browserHandlePost(path, body);
+    const payload = body && typeof body === 'object' ? { ...body, clientId: myClientId } : { clientId: myClientId };
     const res = await fetch(apiUrl(path), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body || {})
+      body: JSON.stringify(payload)
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
@@ -5141,37 +5160,87 @@
     }
   }
 
+  function syncMirrorProgress() {
+    if (!state?.current || isAudioOwner || seeking) return;
+    const elapsed = state.isPlaying ? Math.max(0, (Date.now() - (state.updatedAt || Date.now())) / 1000) : 0;
+    const dur = Number(state.current.duration) || 1;
+    const pos = Math.min(dur, (Number(state.position) || 0) + elapsed);
+    $('curTime').textContent = fmtTime(pos);
+    $('progress').max = String(dur);
+    $('progress').value = String(pos);
+    updateRangeFill($('progress'));
+    syncActiveLyric(pos, false);
+  }
+
   function applyState(next) {
     const prevFavCount = state?.favoritesCount;
     const prevPlCount = state?.playlistsCount;
     state = next;
     const c = next.current;
+
+    // 关键防重音机制：多标签页同时连接本机引擎时，严格仅允许唯一 audioClientId 出声，其余标签页静音同步 UI
+    isAudioOwner = engineMode === 'browser' || !next.audioClientId || next.audioClientId === myClientId;
+
+    if (mirrorPositionTimer) {
+      clearInterval(mirrorPositionTimer);
+      mirrorPositionTimer = null;
+    }
+
     if (c) {
-      if (c.streamToken !== currentToken) {
-        currentToken = c.streamToken;
-        audio.src = apiUrl(c.streamUrl);
-        audio.load();
-      }
       const targetVol = next.muted ? 0 : Math.max(0, Math.min(1, Number(next.volume) || 0));
-      audio.volume = targetVol;
       $('volume').value = String(Math.round((Number(next.volume) || 0) * 100));
       updateRangeFill($('volume'));
 
-      if (next.seekId !== lastSeekId) {
-        lastSeekId = next.seekId;
-        if (next.seekTo != null && Number.isFinite(next.seekTo)) {
-          audio.currentTime = next.seekTo;
-          syncActiveLyric(next.seekTo, true);
-        }
-      }
-      if (next.isPlaying) {
-        audio.play().catch((err) => {
-          if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) {
-            $('enableAudio').classList.remove('hidden');
-          }
-        });
-      } else {
+      if (!isAudioOwner) {
+        // 非发声标签页：立刻静音并停止本地 <audio>，彻底杜绝双轨错位重音
+        currentToken = null;
         audio.pause();
+        audio.muted = true;
+        if (audio.getAttribute('src')) {
+          audio.removeAttribute('src');
+          audio.load();
+        }
+        syncMirrorProgress();
+        if (next.isPlaying) {
+          mirrorPositionTimer = setInterval(syncMirrorProgress, 300);
+        }
+      } else {
+        audio.muted = Boolean(next.muted);
+        audio.volume = targetVol;
+        const needNewSrc = c.streamToken !== currentToken || !audio.getAttribute('src');
+        if (needNewSrc) {
+          currentToken = c.streamToken;
+          audio.src = apiUrl(c.streamUrl);
+          audio.load();
+          // 若刚接管发声权且歌曲已在播放中，平滑续播当前进度
+          if (Number(next.position) > 1 && next.seekTo == null) {
+            const resumePos = Number(next.position);
+            audio.addEventListener('loadedmetadata', () => {
+              if (Number.isFinite(resumePos) && resumePos < (audio.duration || Infinity)) {
+                audio.currentTime = resumePos;
+              }
+            }, { once: true });
+          }
+        }
+        if (next.seekId !== lastSeekId) {
+          lastSeekId = next.seekId;
+          if (next.seekTo != null && Number.isFinite(next.seekTo)) {
+            audio.currentTime = next.seekTo;
+            syncActiveLyric(next.seekTo, true);
+          }
+        }
+        if (next.isPlaying) {
+          if (engineMode === 'browser' && tabChannel) {
+            tabChannel.postMessage({ type: 'claim', id: myClientId });
+          }
+          audio.play().catch((err) => {
+            if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) {
+              $('enableAudio').classList.remove('hidden');
+            }
+          });
+        } else {
+          audio.pause();
+        }
       }
     } else {
       currentToken = null;
@@ -5238,7 +5307,7 @@
       activeEventSource = null;
     }
     engineMode = 'server';
-    const es = new EventSource(apiUrl('/api/events'));
+    const es = new EventSource(apiUrl(`/api/events?clientId=${encodeURIComponent(myClientId)}`));
     activeEventSource = es;
     es.addEventListener('state', (e) => {
       try { applyState(JSON.parse(e.data)); setOnline(true); } catch {}
@@ -5865,7 +5934,7 @@
   });
 
   audio.addEventListener('timeupdate', () => {
-    if (!state?.current || seeking) return;
+    if (!state?.current || seeking || !isAudioOwner) return;
     const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : state.current.duration || 1;
     $('curTime').textContent = fmtTime(audio.currentTime);
     $('progress').max = String(dur);
@@ -5880,6 +5949,7 @@
   });
 
   audio.addEventListener('ended', () => {
+    if (!isAudioOwner) return;
     if (sleepStopAfterTrack && engineMode === 'server') {
       clearSleepTimer();
       post('/api/player/pause', {}).catch(() => {});
@@ -5890,7 +5960,7 @@
   });
 
   audio.addEventListener('error', () => {
-    if (currentToken) toast('音频流加载失败，可在右上角切换「播放来源」后重试。');
+    if (currentToken && isAudioOwner) toast('音频流加载失败，可在右上角切换「音源」后重试。');
   });
 
   $('enableAudio').onclick = () => {
