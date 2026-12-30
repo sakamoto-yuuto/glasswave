@@ -1486,6 +1486,98 @@
 
   .local-cmd-row code { flex: 1; white-space: nowrap; color: var(--ink); user-select: all; }
 
+  .search-history-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+
+  .history-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 9px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--glass-border);
+    background: var(--glass-hover);
+    color: var(--ink-2);
+    font-size: 11.5px;
+    transition: background-color 140ms var(--ease), color 140ms var(--ease);
+  }
+
+  .history-chip:hover { background: var(--glass-bg-strong); color: var(--ink); }
+
+  .drop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(8, 12, 24, 0.72);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    display: grid;
+    place-items: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms var(--ease);
+  }
+
+  .drop-overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .drop-box {
+    padding: 36px 48px;
+    border-radius: var(--radius-lg);
+    border: 1.5px dashed var(--accent);
+    background: var(--glass-dock-bg);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    box-shadow: var(--glass-shadow);
+  }
+
+  .mode-card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .mode-card {
+    text-align: left;
+    padding: 12px 13px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+  }
+
+  .mode-card:hover { background: var(--glass-hover); }
+  .mode-card.active {
+    background: var(--glass-active);
+    border-color: color-mix(in srgb, var(--accent) 48%, transparent);
+  }
+  .mode-card strong { font-size: 13px; font-weight: 600; }
+  .mode-card small { font-size: 11.5px; color: var(--ink-2); line-height: 1.45; }
+
+  .sleep-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    font-size: 12px;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+
   /* Empty State */
   .empty-state {
     padding: 52px 24px;
@@ -1943,6 +2035,15 @@
       <path d="M20 4v7h-7"/>
     </symbol>
 
+    <symbol id="ic-folder" viewBox="0 0 24 24">
+      <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5v-10Z"/>
+    </symbol>
+
+    <symbol id="ic-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.5"/>
+      <path d="M12 7.5V12l3.2 2"/>
+    </symbol>
+
     <symbol id="ic-trash" viewBox="0 0 24 24">
       <path d="M4 7h16"/>
       <path d="M9.5 4h5"/>
@@ -2066,9 +2167,13 @@
         </svg>
         <span id="jobText">批量下载中…</span>
       </div>
+      <button id="sleepPill" type="button" class="sleep-pill glass-pill hidden" title="点击修改或取消睡眠定时">
+        <svg class="ic"><use href="#ic-clock"/></svg>
+        <span id="sleepText">15:00</span>
+      </button>
       <button id="openSourcesBtn" type="button" class="sources-pill glass-pill" title="勾选播放来源与搜索来源">
         <svg class="ic"><use href="#ic-sliders"/></svg>
-        <span id="sourcesSummary">播放来源 5/5</span>
+        <span id="sourcesSummary">来源</span>
       </button>
       <button id="openCoverStyleBtn" type="button" class="icon-btn glass-btn" title="默认唱片封面样式" aria-label="默认唱片封面样式">
         <svg class="ic"><use href="#ic-palette"/></svg>
@@ -2076,9 +2181,9 @@
       <button id="themeBtn" type="button" class="icon-btn glass-btn" title="切换深浅液态玻璃" aria-label="切换深浅主题">
         <svg id="themeIcon" class="ic"><use href="#ic-sun"/></svg>
       </button>
-      <button id="statusPill" type="button" class="status-pill glass-pill" title="点击配置后端服务地址" style="cursor:pointer">
+      <button id="statusPill" type="button" class="status-pill glass-pill online" title="运行模式、浏览器数据备份与下载设置" style="cursor:pointer">
         <span class="status-dot"></span>
-        <span id="statusText">连接中</span>
+        <span id="statusText">浏览器本地模式</span>
       </button>
     </div>
   </header>
@@ -2095,6 +2200,10 @@
             <span class="kbd-hint" aria-hidden="true">/</span>
           </label>
           <button class="btn primary" type="submit">搜索</button>
+          <button id="importLocalFilesBtn" class="btn" type="button" title="导入本机音频文件（也支持直接拖入页面）">
+            <svg class="ic"><use href="#ic-folder"/></svg>
+            <span>本地音频</span>
+          </button>
           <button id="openBatchModalBtn" class="btn" type="button" title="批量导入多首歌名或 UID">
             <svg class="ic"><use href="#ic-batch"/></svg>
             <span>批量</span>
@@ -2104,6 +2213,7 @@
           <div id="searchSourceChecks" class="chip-group" role="group" aria-label="勾选搜索来源"></div>
           <span id="sourceStats" class="meta-line"></span>
         </div>
+        <div id="searchHistoryRow" class="search-history-row hidden"></div>
       </div>
 
       <!-- Library View Header (My Likes / Playlists / History) -->
@@ -2367,6 +2477,9 @@
     </div>
 
     <div class="dock-right">
+      <button id="sleepBtn" type="button" class="icon-btn" title="睡眠定时停止" aria-label="睡眠定时">
+        <svg class="ic"><use href="#ic-clock"/></svg>
+      </button>
       <button id="lyricsToggleBtn" type="button" class="icon-btn active" title="打开 / 收起沉浸滚动歌词 (G)" aria-label="滚动歌词" aria-pressed="false">
         <svg class="ic"><use href="#ic-lyrics"/></svg>
       </button>
@@ -2559,27 +2672,113 @@
   </div>
 </dialog>
 
-<!-- Native Dialog: Backend Server Connection (for github.io / remote hosting) -->
+<!-- Native Dialog: Storage, Mode & Download Preferences -->
 <dialog id="serverDialog" class="glass-dialog" aria-labelledby="serverDialogTitle">
   <div class="dialog-inner">
     <div class="dialog-head">
-      <h2 id="serverDialogTitle">后端服务地址</h2>
+      <h2 id="serverDialogTitle">运行模式 · 浏览器数据 · 下载设置</h2>
       <button type="button" class="icon-btn" data-close-dialog aria-label="关闭">
         <svg class="ic"><use href="#ic-close"/></svg>
       </button>
     </div>
-    <p class="dialog-hint">本项目无官方云端服务器，所有数据（我的喜欢、歌单、历史、下载）均保存在你的本地电脑。GitHub Pages 为纯静态页面，默认连接本机 <code>http://127.0.0.1:8765</code>，也可手动填入自建后端地址。</p>
-    <input id="apiBaseInput" class="glass-text-input" type="url" placeholder="例如 http://127.0.0.1:8765 或 https://music.example.com">
-    <div class="copy-pill-row">
-      <button id="apiPresetLocalBtn" type="button" class="btn sm">本机 127.0.0.1:8765</button>
-      <button id="apiPresetSameOriginBtn" type="button" class="btn sm">同源（本地打开时）</button>
+
+    <div class="dialog-section">
+      <div class="dialog-section-head">
+        <h3>运行模式</h3>
+        <span id="engineModeHint">开箱即用</span>
+      </div>
+      <div class="mode-card-grid">
+        <button id="modeBrowserBtn" type="button" class="mode-card active">
+          <strong>浏览器本地模式（开箱即用）</strong>
+          <small>零配置零服务器，我的喜欢、歌单、历史、队列全部存在浏览器本地，直连公开音源 + 支持拖入本地音频。</small>
+        </button>
+        <button id="modeServerBtn" type="button" class="mode-card">
+          <strong>本机多源引擎（高级可选）</strong>
+          <small>连接你电脑上运行的 Node 后端，解锁网易云/酷狗/酷我/咪咕/QQ 五源无损、CLI 与 23 个 MCP Agent 工具。</small>
+        </button>
+      </div>
     </div>
+
+    <div id="serverUrlSection" class="dialog-section">
+      <div class="dialog-section-head">
+        <h3>本机 / 自定义后端地址</h3>
+        <span>仅本机引擎模式需要</span>
+      </div>
+      <input id="apiBaseInput" class="glass-text-input" type="url" placeholder="例如 http://127.0.0.1:8765">
+      <div class="copy-pill-row">
+        <button id="apiPresetLocalBtn" type="button" class="btn sm">本机 127.0.0.1:8765</button>
+        <button id="apiPresetSameOriginBtn" type="button" class="btn sm">同源（本地打开时）</button>
+        <button id="copyLocalSetupBtn" type="button" class="btn sm">
+          <svg class="ic"><use href="#ic-copy"/></svg><span>复制本机启动命令</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="dialog-section">
+      <div class="dialog-section-head">
+        <h3>音频下载方式</h3>
+        <span>下载文件均保存到你本机</span>
+      </div>
+      <div class="copy-pill-row">
+        <button id="dlModeBrowserBtn" type="button" class="btn sm">浏览器直接下载（默认）</button>
+        <button id="dlModeServerBtn" type="button" class="btn sm">本机引擎直存硬盘（需本机引擎）</button>
+      </div>
+    </div>
+
+    <div class="dialog-section">
+      <div class="dialog-section-head">
+        <h3>浏览器本地数据备份</h3>
+        <span id="localDataStats">我的喜欢 0 · 歌单 0</span>
+      </div>
+      <div class="copy-pill-row">
+        <button id="exportBackupBtn" type="button" class="btn sm">
+          <svg class="ic"><use href="#ic-download"/></svg><span>导出喜欢与歌单 (JSON)</span>
+        </button>
+        <button id="importBackupBtn" type="button" class="btn sm">
+          <svg class="ic"><use href="#ic-import"/></svg><span>导入备份 (JSON)</span>
+        </button>
+      </div>
+    </div>
+
     <div class="dialog-footer">
       <button type="button" class="btn subtle" data-close-dialog>取消</button>
-      <button id="saveApiBaseBtn" type="button" class="btn primary">保存并重连</button>
+      <button id="saveApiBaseBtn" type="button" class="btn primary">保存并应用</button>
     </div>
   </div>
 </dialog>
+
+<!-- Native Dialog: Sleep Timer -->
+<dialog id="sleepDialog" class="glass-dialog" style="width:min(400px,90vw)" aria-labelledby="sleepDialogTitle">
+  <div class="dialog-inner">
+    <div class="dialog-head">
+      <h2 id="sleepDialogTitle">睡眠定时</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="关闭">
+        <svg class="ic"><use href="#ic-close"/></svg>
+      </button>
+    </div>
+    <p class="dialog-hint">到达时间后自动暂停播放，助眠省心。</p>
+    <div class="copy-pill-row">
+      <button type="button" class="btn sm" data-sleep-min="15">15 分钟</button>
+      <button type="button" class="btn sm" data-sleep-min="30">30 分钟</button>
+      <button type="button" class="btn sm" data-sleep-min="45">45 分钟</button>
+      <button type="button" class="btn sm" data-sleep-min="60">60 分钟</button>
+      <button type="button" class="btn sm" data-sleep-min="track">播完当前曲</button>
+      <button type="button" class="btn sm danger" data-sleep-min="0">关闭定时</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Full-window Drag & Drop Local Audio Overlay -->
+<div id="dropOverlay" class="drop-overlay" aria-hidden="true">
+  <div class="drop-box">
+    <svg class="ic" style="width:42px;height:42px;color:var(--accent)"><use href="#ic-folder"/></svg>
+    <strong style="font-size:17px">松开即可导入本地音频</strong>
+    <span style="font-size:13px;color:var(--ink-2)">支持 MP3 / FLAC / M4A / WAV / OGG · 纯浏览器本地播放，不上传服务器</span>
+  </div>
+</div>
+
+<input id="localAudioInput" type="file" accept="audio/*" multiple hidden>
+<input id="importBackupInput" type="file" accept="application/json,.json" hidden>
 
 <audio id="audio" preload="auto"></audio>
 
@@ -2653,6 +2852,20 @@
     if (saved !== null) return normalizeApiBase(saved);
     return isLocalServed() ? '' : 'http://127.0.0.1:8765';
   })();
+
+  // 运行模式：'browser'（默认开箱即用，所有喜欢/歌单/历史/队列存在浏览器 localStorage）| 'server'（连接本机 Node 引擎）
+  let enginePref = localStorage.getItem('music-agent-engine-pref') || 'auto'; // 'auto' | 'browser' | 'server'
+  let engineMode = isLocalServed() ? 'server' : 'browser';
+  let downloadMode = localStorage.getItem('music-agent-dl-mode') || (isLocalServed() ? 'server' : 'browser'); // 'browser' | 'server'
+  let searchHistory = (() => {
+    try { return JSON.parse(localStorage.getItem('glasswave_search_history') || '[]').slice(0, 8); }
+    catch { return []; }
+  })();
+
+  // 睡眠定时状态
+  let sleepUntil = 0;
+  let sleepStopAfterTrack = false;
+  let sleepTimerInterval = null;
 
   function apiUrl(p) {
     if (!p) return p;
@@ -3136,10 +3349,585 @@
     { id: 'qq', label: 'QQ 音乐', desc: 'QQ 曲库' }
   ];
 
+  const BROWSER_SOURCE_META = [
+    { id: 'audius', label: 'Audius', desc: '完整版直链 · 免登录' },
+    { id: 'itunes', label: 'iTunes', desc: '全球/华语/日音试听' },
+    { id: 'local', label: '本机音频', desc: '已拖入的本地文件' }
+  ];
+
   const sourceNames = {
     'netease-player': '网易云', 'netease-download': '网易云下载', netease: '网易云',
-    kugou: '酷狗', bodian: '波点', migu: '咪咕', kuwo: '酷我', qq: 'QQ 音乐', ytdlp: 'YouTube'
+    kugou: '酷狗', bodian: '波点', migu: '咪咕', kuwo: '酷我', qq: 'QQ 音乐', ytdlp: 'YouTube',
+    audius: 'Audius', itunes: 'iTunes 试听', local: '本机音频'
   };
+
+  // -------------------------------------------------------------------------
+  // Zero-Config Browser Standalone Engine (localStorage + CORS Audio + LRCLIB)
+  // -------------------------------------------------------------------------
+  const BROWSER_STORE_KEY = 'glasswave_browser_v1';
+  const localAudioBlobs = new Map(); // uid -> { objectUrl, file }
+
+  function loadBrowserData() {
+    const def = {
+      volume: 0.8,
+      muted: false,
+      repeatMode: 'off',
+      shuffle: false,
+      searchSources: ['audius', 'itunes', 'local'],
+      playSources: ['audius', 'itunes', 'local'],
+      queue: [],
+      index: -1,
+      favorites: [],
+      playlists: [],
+      history: []
+    };
+    try {
+      const raw = JSON.parse(localStorage.getItem(BROWSER_STORE_KEY) || '{}');
+      return {
+        ...def,
+        ...raw,
+        queue: Array.isArray(raw.queue) ? raw.queue.slice(0, 300) : [],
+        favorites: Array.isArray(raw.favorites) ? raw.favorites : [],
+        playlists: Array.isArray(raw.playlists) ? raw.playlists : [],
+        history: Array.isArray(raw.history) ? raw.history.slice(0, 100) : [],
+        searchSources: Array.isArray(raw.searchSources) && raw.searchSources.length ? raw.searchSources : def.searchSources,
+        playSources: Array.isArray(raw.playSources) && raw.playSources.length ? raw.playSources : def.playSources
+      };
+    } catch {
+      return def;
+    }
+  }
+
+  const bStore = loadBrowserData();
+  const bRuntime = {
+    revision: 0,
+    current: null,
+    isPlaying: false,
+    position: 0,
+    seekId: 0,
+    seekTo: null
+  };
+
+  function saveBrowserData() {
+    try {
+      // 不把临时 blob: URL 写死到 localStorage（刷新后由用户重新拖入）
+      const stripBlob = (t) => {
+        if (!t) return t;
+        const copy = { ...t };
+        if (typeof copy.streamUrl === 'string' && copy.streamUrl.startsWith('blob:')) delete copy.streamUrl;
+        return copy;
+      };
+      localStorage.setItem(BROWSER_STORE_KEY, JSON.stringify({
+        volume: bStore.volume,
+        muted: bStore.muted,
+        repeatMode: bStore.repeatMode,
+        shuffle: bStore.shuffle,
+        searchSources: bStore.searchSources,
+        playSources: bStore.playSources,
+        queue: bStore.queue.map(stripBlob),
+        index: bStore.index,
+        favorites: bStore.favorites.map(stripBlob),
+        playlists: bStore.playlists.map((p) => ({ ...p, tracks: (p.tracks || []).map(stripBlob) })),
+        history: bStore.history.map(stripBlob)
+      }));
+    } catch { /* quota ignore */ }
+  }
+
+  function browserSnapshot() {
+    return {
+      revision: bRuntime.revision,
+      current: bRuntime.current,
+      queue: bStore.queue,
+      index: bStore.index,
+      isPlaying: bRuntime.isPlaying,
+      position: Math.round(bRuntime.position * 100) / 100,
+      volume: bStore.volume,
+      muted: bStore.muted,
+      repeatMode: bStore.repeatMode,
+      shuffle: bStore.shuffle,
+      playSources: bStore.playSources,
+      searchSources: bStore.searchSources,
+      favoritesCount: bStore.favorites.length,
+      favoriteUids: bStore.favorites.map((t) => t.uid),
+      playlistsCount: bStore.playlists.length,
+      recentCount: bStore.history.length,
+      jobs: [],
+      seekId: bRuntime.seekId,
+      seekTo: bRuntime.seekTo,
+      error: null,
+      uiClients: 1,
+      baseUrl: location.origin,
+      updatedAt: Date.now()
+    };
+  }
+
+  function emitBrowserState() {
+    bRuntime.revision++;
+    saveBrowserData();
+    if (engineMode === 'browser') applyState(browserSnapshot());
+  }
+
+  function parseLrcClient(lrcText) {
+    const map = new Map();
+    const tagRe = /\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\]/g;
+    for (const line of String(lrcText || '').split(/\r?\n/)) {
+      const times = [];
+      let m;
+      tagRe.lastIndex = 0;
+      while ((m = tagRe.exec(line)) !== null) {
+        const ms = m[3] ? Number(m[3].padEnd(3, '0')) : 0;
+        times.push(Math.round((Number(m[1]) * 60 + Number(m[2]) + ms / 1000) * 100) / 100);
+      }
+      const text = line.replace(tagRe, '').trim();
+      if (!times.length || !text) continue;
+      for (const t of times) {
+        const prev = map.get(t);
+        map.set(t, prev ? `${prev}\n${text}` : text);
+      }
+    }
+    return [...map.entries()].sort((a, b) => a[0] - b[0]).map(([time, text]) => ({ time, text, translation: '' }));
+  }
+
+  async function browserSearchAudius(query, limit = 15) {
+    const url = query
+      ? `https://discoveryprovider.audius.co/v1/tracks/search?query=${encodeURIComponent(query)}&limit=${limit}`
+      : `https://discoveryprovider.audius.co/v1/tracks/trending?limit=${limit}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Audius HTTP ${res.status}`);
+    const data = await res.json();
+    return (data.data || []).map((x) => ({
+      id: String(x.id),
+      sourceId: String(x.id),
+      source: 'audius',
+      sourceLabel: 'Audius',
+      uid: `audius:${x.id}`,
+      name: x.title || '(Untitled)',
+      artists: x.user?.name ? [x.user.name] : [],
+      artistText: x.user?.name || 'Audius Artist',
+      album: x.genre || '',
+      coverUrl: x.artwork?.['480x480'] || x.artwork?.['150x150'] || '',
+      duration: Number(x.duration) || 0,
+      audioUrl: `https://discoveryprovider.audius.co/v1/tracks/${encodeURIComponent(x.id)}/stream`,
+      format: 'mp3',
+      bitrateLabel: '完整直链'
+    }));
+  }
+
+  async function browserSearchItunes(query, limit = 15) {
+    if (!query) return [];
+    const hasCJK = /[\u3040-\u30ff\u3400-\u9fff]/.test(query);
+    const urls = [
+      `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&entity=song&limit=${limit}`
+    ];
+    if (hasCJK) {
+      urls.push(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&entity=song&country=TW&limit=${limit}`);
+      urls.push(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&entity=song&country=JP&limit=${limit}`);
+    }
+    const settled = await Promise.all(urls.map((u) => fetch(u).then((r) => (r.ok ? r.json() : { results: [] })).catch(() => ({ results: [] }))));
+    const seen = new Set();
+    const out = [];
+    for (const pack of settled) {
+      for (const x of pack.results || []) {
+        if (!x.previewUrl || seen.has(x.trackId)) continue;
+        seen.add(x.trackId);
+        out.push({
+          id: String(x.trackId),
+          sourceId: String(x.trackId),
+          source: 'itunes',
+          sourceLabel: 'iTunes 试听',
+          uid: `itunes:${x.trackId}`,
+          name: x.trackName || '(未知歌曲)',
+          artists: x.artistName ? [x.artistName] : [],
+          artistText: x.artistName || '(未知歌手)',
+          album: x.collectionName || '',
+          coverUrl: x.artworkUrl100 ? x.artworkUrl100.replace('100x100bb', '600x600bb') : '',
+          duration: Math.round((Number(x.trackTimeMillis) || 30000) / 1000),
+          audioUrl: x.previewUrl,
+          format: 'm4a',
+          bitrateLabel: '试听 256k'
+        });
+        if (out.length >= limit) break;
+      }
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  function browserSearchLocal(query) {
+    const q = String(query || '').toLowerCase();
+    const list = [];
+    for (const [uid, entry] of localAudioBlobs.entries()) {
+      const t = entry.track;
+      if (!q || t.name.toLowerCase().includes(q) || t.artistText.toLowerCase().includes(q)) {
+        list.push(t);
+      }
+    }
+    return list;
+  }
+
+  async function browserSearchAll(query, wantedSources) {
+    const enabled = wantedSources?.length ? wantedSources : bStore.searchSources;
+    const tasks = [];
+    if (enabled.includes('local')) tasks.push(Promise.resolve({ source: 'local', label: '本机音频', results: browserSearchLocal(query) }));
+    if (enabled.includes('audius')) {
+      tasks.push(
+        browserSearchAudius(query, 15)
+          .then((results) => ({ source: 'audius', label: 'Audius', results }))
+          .catch((e) => ({ source: 'audius', label: 'Audius', results: [], error: e.message }))
+      );
+    }
+    if (enabled.includes('itunes') && query) {
+      tasks.push(
+        browserSearchItunes(query, 15)
+          .then((results) => ({ source: 'itunes', label: 'iTunes', results }))
+          .catch((e) => ({ source: 'itunes', label: 'iTunes', results: [], error: e.message }))
+      );
+    }
+    const groups = await Promise.all(tasks);
+    const results = [];
+    let round = 0;
+    while (results.length < 30 && groups.some((g) => g.results.length > round)) {
+      for (const g of groups) {
+        if (results.length >= 30) break;
+        if (g.results[round]) results.push(g.results[round]);
+      }
+      round++;
+    }
+    return {
+      query,
+      results,
+      sources: groups.map((g) => ({ source: g.source, label: g.label, count: g.results.length, error: g.error }))
+    };
+  }
+
+  function browserFindTrack(uid) {
+    const blob = localAudioBlobs.get(uid);
+    if (blob) return blob.track;
+    for (const arr of [bStore.queue, searchResults, bStore.favorites, bStore.history, ...bStore.playlists.map((p) => p.tracks || [])]) {
+      const hit = (arr || []).find((t) => t && t.uid === uid);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  function browserStreamForTrack(track) {
+    if (!track) return '';
+    if (track.source === 'local') {
+      const entry = localAudioBlobs.get(track.uid);
+      if (!entry) throw new Error('该本机音频需重新拖入页面后播放');
+      return entry.objectUrl;
+    }
+    if (track.audioUrl) return track.audioUrl;
+    if (track.source === 'audius') return `https://discoveryprovider.audius.co/v1/tracks/${encodeURIComponent(track.sourceId || track.id)}/stream`;
+    throw new Error('该曲目需要本机 Node 引擎解析播放，可在右上角切换「本机多源引擎」');
+  }
+
+  async function browserResolveItem(item) {
+    if (item && typeof item === 'object' && item.uid && item.name) return item;
+    if (typeof item === 'string') {
+      const existing = browserFindTrack(item);
+      if (existing) return existing;
+      const found = await browserSearchAll(item);
+      if (found.results[0]) return found.results[0];
+    }
+    throw new Error(`未找到歌曲：${typeof item === 'string' ? item : item?.query || item?.uid || ''}`);
+  }
+
+  function browserPlayAt(queue, idx) {
+    if (!queue.length) throw new Error('队列为空');
+    const i = Math.max(0, Math.min(queue.length - 1, Number(idx) || 0));
+    const track = queue[i];
+    const url = browserStreamForTrack(track);
+    bStore.queue = queue;
+    bStore.index = i;
+    bStore.history = [track, ...bStore.history.filter((x) => x.uid !== track.uid)].slice(0, 100);
+    bRuntime.current = {
+      ...track,
+      audioSource: track.source,
+      audioSourceLabel: track.sourceLabel || sourceNames[track.source] || track.source,
+      bitrateLabel: track.bitrateLabel || (track.source === 'local' ? '本地原文件' : '在线直链'),
+      format: track.format || 'mp3',
+      streamToken: `${track.uid}_${Date.now()}`,
+      streamUrl: url
+    };
+    bRuntime.isPlaying = true;
+    bRuntime.position = 0;
+    bRuntime.seekTo = null;
+    emitBrowserState();
+    return browserSnapshot();
+  }
+
+  async function browserFetchLyrics(track) {
+    if (!track) return { lines: [], raw: '', synced: false };
+    const q = `${track.name} ${track.artistText}`.trim();
+    const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`);
+    if (!res.ok) return { uid: track.uid, name: track.name, artistText: track.artistText, lines: [], raw: '', synced: false };
+    const list = await res.json();
+    const hit = (Array.isArray(list) ? list : []).find((x) => x.syncedLyrics) || list?.[0];
+    if (!hit) return { uid: track.uid, name: track.name, artistText: track.artistText, lines: [], raw: '', synced: false };
+    const lines = hit.syncedLyrics ? parseLrcClient(hit.syncedLyrics) : [];
+    return {
+      uid: track.uid,
+      name: track.name,
+      artistText: track.artistText,
+      synced: lines.length > 0,
+      lines,
+      raw: hit.syncedLyrics || hit.plainLyrics || '',
+      source: 'lrclib'
+    };
+  }
+
+  async function browserHandleGet(pathStr) {
+    const u = new URL(pathStr, location.origin);
+    const p = u.pathname;
+    if (p === '/api/state') return browserSnapshot();
+    if (p === '/api/favorites') return { total: bStore.favorites.length, items: bStore.favorites };
+    if (p === '/api/playlists') return { total: bStore.playlists.length, playlists: bStore.playlists };
+    if (p === '/api/history') return { total: bStore.history.length, items: bStore.history };
+    if (p === '/api/sources') return { playSources: bStore.playSources, searchSources: bStore.searchSources };
+    if (p === '/api/search') {
+      const q = u.searchParams.get('q') || '';
+      const sp = u.searchParams.get('sources');
+      return browserSearchAll(q, sp ? sp.split(',').filter(Boolean) : bStore.searchSources);
+    }
+    if (p === '/api/lyrics') {
+      const uid = u.searchParams.get('uid');
+      const track = uid ? browserFindTrack(uid) : bRuntime.current;
+      return browserFetchLyrics(track);
+    }
+    throw new Error(`浏览器模式暂不支持：${p}`);
+  }
+
+  async function browserHandlePost(pathStr, body = {}) {
+    if (pathStr === '/api/player/play') {
+      const q = Array.isArray(body.queue) && body.queue.length ? body.queue : [await browserResolveItem(body)];
+      return browserPlayAt(q, body.index || 0);
+    }
+    if (pathStr === '/api/player/pause') { bRuntime.isPlaying = false; emitBrowserState(); return browserSnapshot(); }
+    if (pathStr === '/api/player/resume') {
+      if (!bRuntime.current && bStore.queue.length) return browserPlayAt(bStore.queue, Math.max(0, bStore.index));
+      if (!bRuntime.current) throw new Error('当前没有歌曲');
+      bRuntime.isPlaying = true; emitBrowserState(); return browserSnapshot();
+    }
+    if (pathStr === '/api/player/prev') {
+      if (!bStore.queue.length) throw new Error('队列为空');
+      if (bRuntime.position > 4) { bRuntime.seekTo = 0; bRuntime.seekId++; emitBrowserState(); return browserSnapshot(); }
+      const target = bStore.index > 0 ? bStore.index - 1 : (bStore.repeatMode === 'all' ? bStore.queue.length - 1 : 0);
+      return browserPlayAt(bStore.queue, target);
+    }
+    if (pathStr === '/api/player/next' || pathStr === '/api/player/ended') {
+      const fromEnded = pathStr === '/api/player/ended';
+      if (fromEnded && sleepStopAfterTrack) {
+        clearSleepTimer();
+        bRuntime.isPlaying = false;
+        emitBrowserState();
+        toast('已按睡眠定时在曲终暂停播放');
+        return browserSnapshot();
+      }
+      if (!bStore.queue.length) return browserSnapshot();
+      if (fromEnded && bStore.repeatMode === 'one' && bRuntime.current) {
+        bRuntime.seekTo = 0; bRuntime.seekId++; bRuntime.isPlaying = true; emitBrowserState(); return browserSnapshot();
+      }
+      let nextIdx = bStore.index + 1;
+      if (bStore.shuffle && bStore.queue.length > 1) {
+        nextIdx = Math.floor(Math.random() * bStore.queue.length);
+        if (nextIdx === bStore.index) nextIdx = (nextIdx + 1) % bStore.queue.length;
+      } else if (nextIdx >= bStore.queue.length) {
+        if (bStore.repeatMode === 'all') nextIdx = 0;
+        else { bRuntime.isPlaying = false; bRuntime.position = 0; emitBrowserState(); return browserSnapshot(); }
+      }
+      return browserPlayAt(bStore.queue, nextIdx);
+    }
+    if (pathStr === '/api/player/seek') {
+      bRuntime.position = Number(body.position) || 0;
+      bRuntime.seekTo = bRuntime.position;
+      bRuntime.seekId++;
+      emitBrowserState();
+      return browserSnapshot();
+    }
+    if (pathStr === '/api/player/volume') {
+      bStore.volume = Math.max(0, Math.min(1, Number(body.volume) / 100));
+      if (bStore.volume > 0) bStore.muted = false;
+      emitBrowserState();
+      return browserSnapshot();
+    }
+    if (pathStr === '/api/player/mode') {
+      if (body.repeatMode) bStore.repeatMode = body.repeatMode;
+      if (typeof body.shuffle === 'boolean') bStore.shuffle = body.shuffle;
+      if (typeof body.muted === 'boolean') bStore.muted = body.muted;
+      emitBrowserState();
+      return browserSnapshot();
+    }
+    if (pathStr === '/api/player/report') {
+      bRuntime.position = Number(body.position) || 0;
+      return { ok: true };
+    }
+    if (pathStr === '/api/sources') {
+      if (body.reset) {
+        bStore.playSources = ['audius', 'itunes', 'local'];
+        bStore.searchSources = ['audius', 'itunes', 'local'];
+      } else {
+        if (Array.isArray(body.playSources) && body.playSources.length) bStore.playSources = body.playSources;
+        if (Array.isArray(body.searchSources) && body.searchSources.length) bStore.searchSources = body.searchSources;
+      }
+      emitBrowserState();
+      return { playSources: bStore.playSources, searchSources: bStore.searchSources, state: browserSnapshot() };
+    }
+    if (pathStr === '/api/queue/add') {
+      const resolved = [];
+      for (const it of body.items || []) {
+        try { resolved.push(await browserResolveItem(it)); } catch {}
+      }
+      const existing = new Set(bStore.queue.map((t) => t.uid));
+      const toAdd = resolved.filter((t) => !existing.has(t.uid));
+      if (body.mode === 'next' && bStore.index >= 0) bStore.queue.splice(bStore.index + 1, 0, ...toAdd);
+      else bStore.queue.push(...toAdd);
+      emitBrowserState();
+      return { added: toAdd.length, queueLength: bStore.queue.length, state: browserSnapshot() };
+    }
+    if (pathStr === '/api/queue/remove') {
+      const idxSet = new Set(body.indices || []);
+      const uidSet = new Set(body.uids || []);
+      const before = bStore.queue.length;
+      bStore.queue = bStore.queue.filter((t, i) => !idxSet.has(i) && !uidSet.has(t.uid));
+      if (bStore.index >= bStore.queue.length) bStore.index = bStore.queue.length - 1;
+      emitBrowserState();
+      return { removed: before - bStore.queue.length, queueLength: bStore.queue.length, state: browserSnapshot() };
+    }
+    if (pathStr === '/api/queue/reorder') {
+      const [moved] = bStore.queue.splice(body.from, 1);
+      bStore.queue.splice(body.to, 0, moved);
+      if (bStore.index === body.from) bStore.index = body.to;
+      emitBrowserState();
+      return browserSnapshot();
+    }
+    if (pathStr === '/api/queue/shuffle') {
+      const cur = bStore.index >= 0 ? bStore.queue[bStore.index] : null;
+      const rest = cur ? bStore.queue.filter((_, i) => i !== bStore.index) : [...bStore.queue];
+      for (let i = rest.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [rest[i], rest[j]] = [rest[j], rest[i]];
+      }
+      bStore.queue = cur ? [cur, ...rest] : rest;
+      if (cur) bStore.index = 0;
+      emitBrowserState();
+      return browserSnapshot();
+    }
+    if (pathStr === '/api/queue/clear') {
+      if (body.keepCurrent && bStore.index >= 0 && bStore.queue[bStore.index]) {
+        bStore.queue = [bStore.queue[bStore.index]];
+        bStore.index = 0;
+      } else {
+        bStore.queue = [];
+        bStore.index = -1;
+      }
+      emitBrowserState();
+      return browserSnapshot();
+    }
+    if (pathStr === '/api/queue/jump') return browserPlayAt(bStore.queue, body.index || 0);
+    if (pathStr === '/api/batch/play') {
+      const tracks = [];
+      let failedCount = 0;
+      for (const it of body.items || []) {
+        try { tracks.push(await browserResolveItem(it)); } catch { failedCount++; }
+      }
+      if (!tracks.length) throw new Error('未匹配到可播放歌曲');
+      if (body.mode === 'replace') {
+        const st = browserPlayAt(tracks, 0);
+        return { requested: body.items.length, matched: tracks.length, failedCount, state: st };
+      }
+      const addRes = await browserHandlePost('/api/queue/add', { items: tracks, mode: body.mode || 'append' });
+      if (body.autoplay && !bRuntime.current && bStore.queue.length) browserPlayAt(bStore.queue, 0);
+      return { requested: body.items.length, matched: tracks.length, failedCount, ...addRes };
+    }
+    if (pathStr === '/api/favorites') {
+      const act = body.action || 'add';
+      if (act === 'toggle') {
+        const t = body.track;
+        const exists = bStore.favorites.some((x) => x.uid === t.uid);
+        if (exists) bStore.favorites = bStore.favorites.filter((x) => x.uid !== t.uid);
+        else bStore.favorites.unshift({ ...t, addedAt: Date.now() });
+        emitBrowserState();
+        return { favorited: !exists, total: bStore.favorites.length };
+      }
+      if (act === 'remove') {
+        const set = new Set(body.uids || []);
+        const before = bStore.favorites.length;
+        bStore.favorites = bStore.favorites.filter((x) => !set.has(x.uid));
+        emitBrowserState();
+        return { removed: before - bStore.favorites.length, total: bStore.favorites.length };
+      }
+      const existing = new Set(bStore.favorites.map((x) => x.uid));
+      let added = 0;
+      for (const t of body.items || []) {
+        if (t && t.uid && !existing.has(t.uid)) { existing.add(t.uid); bStore.favorites.unshift({ ...t, addedAt: Date.now() }); added++; }
+      }
+      emitBrowserState();
+      return { added, total: bStore.favorites.length };
+    }
+    if (pathStr === '/api/playlists') {
+      const act = body.action || 'create';
+      if (act === 'import') {
+        throw new Error('导入网易云歌单需要连接本机 Node 引擎（可在右上角开启本机引擎）');
+      }
+      if (act === 'create' || act === 'from_queue') {
+        const tracks = [];
+        const rawItems = act === 'from_queue' ? bStore.queue : (body.items || []);
+        for (const it of rawItems) {
+          try { tracks.push(await browserResolveItem(it)); } catch {}
+        }
+        const pl = {
+          id: `pl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+          name: String(body.name || '').trim() || '新建歌单',
+          description: String(body.description || '').trim(),
+          coverUrl: tracks[0]?.coverUrl || '',
+          tracks,
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        };
+        bStore.playlists.unshift(pl);
+        emitBrowserState();
+        return { playlist: pl, playlists: bStore.playlists };
+      }
+      const pl = bStore.playlists.find((p) => p.id === body.id || p.name === body.name);
+      if (!pl) throw new Error('找不到歌单');
+      if (act === 'delete') {
+        bStore.playlists = bStore.playlists.filter((p) => p.id !== pl.id);
+        emitBrowserState();
+        return { deleted: pl.id };
+      }
+      if (act === 'rename') {
+        pl.name = String(body.newName || pl.name).trim();
+        pl.updatedAt = Date.now();
+        emitBrowserState();
+        return { playlist: pl };
+      }
+      if (act === 'add') {
+        const existing = new Set((pl.tracks || []).map((t) => t.uid));
+        let added = 0;
+        for (const it of body.items || []) {
+          try {
+            const t = await browserResolveItem(it);
+            if (!existing.has(t.uid)) { existing.add(t.uid); pl.tracks.push(t); added++; }
+          } catch {}
+        }
+        if (!pl.coverUrl && pl.tracks[0]?.coverUrl) pl.coverUrl = pl.tracks[0].coverUrl;
+        pl.updatedAt = Date.now();
+        emitBrowserState();
+        return { added, playlist: pl };
+      }
+      if (act === 'remove') {
+        const set = new Set(body.uids || []);
+        const before = pl.tracks.length;
+        pl.tracks = pl.tracks.filter((t) => !set.has(t.uid));
+        pl.updatedAt = Date.now();
+        emitBrowserState();
+        return { removed: before - pl.tracks.length, playlist: pl };
+      }
+      if (act === 'play') return browserPlayAt(pl.tracks, body.index || 0);
+    }
+    throw new Error(`浏览器模式暂不支持：${pathStr}`);
+  }
   const repeatTitles = { off: '顺序播放 (L)', all: '列表循环 (L)', one: '单曲循环 (L)' };
 
   function fmtTime(sec) {
@@ -3235,6 +4023,7 @@
   }
 
   async function post(path, body) {
+    if (engineMode === 'browser') return browserHandlePost(path, body);
     const res = await fetch(apiUrl(path), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -3246,6 +4035,7 @@
   }
 
   async function getJson(path) {
+    if (engineMode === 'browser') return browserHandleGet(path);
     const res = await fetch(apiUrl(path));
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
@@ -3269,12 +4059,26 @@
   // -------------------------------------------------------------------------
   // Play & Search Sources Checkboxes
   // -------------------------------------------------------------------------
+  function currentPlaySourceMeta() {
+    return engineMode === 'browser' ? BROWSER_SOURCE_META : PLAY_SOURCE_META;
+  }
+
+  function currentSearchSourceMeta() {
+    return engineMode === 'browser' ? BROWSER_SOURCE_META : SEARCH_SOURCE_META;
+  }
+
   function getEnabledPlaySources() {
-    return state?.playSources?.length ? state.playSources : PLAY_SOURCE_META.map((s) => s.id);
+    const meta = currentPlaySourceMeta();
+    const valid = new Set(meta.map((s) => s.id));
+    const cur = (state?.playSources || []).filter((id) => valid.has(id));
+    return cur.length ? cur : meta.map((s) => s.id);
   }
 
   function getEnabledSearchSources() {
-    return state?.searchSources?.length ? state.searchSources : SEARCH_SOURCE_META.map((s) => s.id);
+    const meta = currentSearchSourceMeta();
+    const valid = new Set(meta.map((s) => s.id));
+    const cur = (state?.searchSources || []).filter((id) => valid.has(id));
+    return cur.length ? cur : meta.map((s) => s.id);
   }
 
   async function saveSources(payload, silentToast = false) {
@@ -3283,7 +4087,7 @@
       if (r.state) state = r.state;
       renderSourcesUI();
       if (!silentToast) {
-        toast(`已更新来源配置（播放 ${r.playSources.length}/${PLAY_SOURCE_META.length} · 搜索 ${r.searchSources.length}/${SEARCH_SOURCE_META.length}）`);
+        toast(`已更新来源配置（播放 ${r.playSources.length}/${currentPlaySourceMeta().length} · 搜索 ${r.searchSources.length}/${currentSearchSourceMeta().length}）`);
       }
       return true;
     } catch (e) {
@@ -3294,15 +4098,17 @@
   }
 
   function renderSourcesUI() {
+    const playMeta = currentPlaySourceMeta();
+    const searchMeta = currentSearchSourceMeta();
     const playEnabled = new Set(getEnabledPlaySources());
     const searchEnabled = new Set(getEnabledSearchSources());
 
-    $('sourcesSummary').textContent = `播放来源 ${playEnabled.size}/${PLAY_SOURCE_META.length}`;
+    $('sourcesSummary').textContent = `音源 ${playEnabled.size}/${playMeta.length}`;
 
     // Inline multi-select search source checkboxes in Search header
     const inlineWrap = $('searchSourceChecks');
     inlineWrap.innerHTML = '';
-    SEARCH_SOURCE_META.forEach((src) => {
+    searchMeta.forEach((src) => {
       const label = el('label', 'source-check-chip');
       const cb = document.createElement('input');
       cb.type = 'checkbox';
@@ -3326,7 +4132,7 @@
     // Dialog: Playback sources checkboxes
     const playGrid = $('playSourceGrid');
     playGrid.innerHTML = '';
-    PLAY_SOURCE_META.forEach((src) => {
+    playMeta.forEach((src) => {
       const card = el('label', 'source-option-card');
       const cb = document.createElement('input');
       cb.type = 'checkbox';
@@ -3351,7 +4157,7 @@
     // Dialog: Search sources checkboxes
     const searchGrid = $('searchSourceGrid');
     searchGrid.innerHTML = '';
-    SEARCH_SOURCE_META.forEach((src) => {
+    searchMeta.forEach((src) => {
       const card = el('label', 'source-option-card');
       const cb = document.createElement('input');
       cb.type = 'checkbox';
@@ -3838,9 +4644,43 @@
     } catch { /* ignore */ }
   }
 
+  function renderSearchHistory() {
+    const row = $('searchHistoryRow');
+    if (!row) return;
+    if (!searchHistory.length) { row.classList.add('hidden'); return; }
+    row.classList.remove('hidden');
+    row.innerHTML = '';
+    row.appendChild(el('span', '', '最近搜索：'));
+    searchHistory.forEach((term) => {
+      const chip = el('button', 'history-chip', term);
+      chip.type = 'button';
+      chip.onclick = () => { $('q').value = term; search(); };
+      row.appendChild(chip);
+    });
+    const clr = el('button', 'btn subtle', '清空');
+    clr.type = 'button';
+    clr.style.padding = '2px 7px';
+    clr.style.fontSize = '11px';
+    clr.onclick = () => {
+      searchHistory = [];
+      localStorage.removeItem('glasswave_search_history');
+      renderSearchHistory();
+    };
+    row.appendChild(clr);
+  }
+
+  function pushSearchHistory(q) {
+    const s = String(q || '').trim();
+    if (!s) return;
+    searchHistory = [s, ...searchHistory.filter((x) => x !== s)].slice(0, 8);
+    try { localStorage.setItem('glasswave_search_history', JSON.stringify(searchHistory)); } catch {}
+    renderSearchHistory();
+  }
+
   async function search() {
     const q = $('q').value.trim();
     if (!q) return;
+    pushSearchHistory(q);
     $('statusText').textContent = '搜索中…';
     try {
       const sources = getEnabledSearchSources();
@@ -3856,7 +4696,7 @@
       renderActiveView();
       setOnline(true);
     } catch (e) {
-      toast(isOnline ? `搜索失败：${e.message}` : '尚未连接到本地服务，请先在本地运行 GlassWave 后再搜索。');
+      toast(`搜索失败：${e.message}`);
       setOnline(isOnline);
     }
   }
@@ -3875,18 +4715,74 @@
     } catch (e) { toast(e.message); }
   }
 
+  async function triggerBrowserDownload(track) {
+    let url = '';
+    if (engineMode === 'browser') {
+      url = browserStreamForTrack(track);
+    } else {
+      const info = await getJson(`/api/resolve?uid=${encodeURIComponent(track.uid || track.id)}&download=1`);
+      url = info?.audio?.url || '';
+    }
+    if (!url) throw new Error('未获取到可下载音频地址');
+    const safeName = `${track.name || 'track'} - ${track.artistText || 'unknown'}`.replace(/[\\/:*?"<>|]/g, '_');
+    const ext = track.format || (/\.m4a/i.test(url) ? 'm4a' : /\.flac/i.test(url) ? 'flac' : 'mp3');
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = `${safeName}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+    } catch {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${safeName}.${ext}`;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+    return { name: track.name, path: `浏览器下载/${safeName}.${ext}` };
+  }
+
   async function downloadSingle(track, btn) {
     if (btn) btn.disabled = true;
     try {
-      const r = await post('/api/download', { uid: track.uid || track.id });
-      toast(`已下载：${r.name}\n${r.path}`);
+      if (engineMode === 'browser' || downloadMode === 'browser') {
+        const r = await triggerBrowserDownload(track);
+        toast(`已开始浏览器下载：${r.name}`);
+      } else {
+        const r = await post('/api/download', { uid: track.uid || track.id });
+        toast(`已保存到本机：${r.name}\n${r.path}`);
+      }
     } catch (e) { toast(`下载失败：${e.message}`); }
     finally { if (btn) btn.disabled = false; }
   }
 
   async function runBatchDownloadRequest(items, extra = {}) {
-    if (!extra.fromQueue && (!items || !items.length)) return;
-    toast(`开始批量下载 ${extra.fromQueue ? '当前队列' : `${items.length} 首歌曲`}…`);
+    const list = extra.fromQueue ? (state?.queue || []) : (items || []);
+    if (!list.length) return;
+    if (engineMode === 'browser' || downloadMode === 'browser') {
+      toast(`开始通过浏览器批量下载 ${list.length} 首歌曲…`);
+      let ok = 0;
+      for (const item of list) {
+        try {
+          const track = typeof item === 'string' ? await browserResolveItem(item) : item;
+          await triggerBrowserDownload(track);
+          ok++;
+          await new Promise((r) => setTimeout(r, 350));
+        } catch {}
+      }
+      toast(`浏览器批量下载已触发：${ok} / ${list.length} 首（请留意浏览器下载栏）`);
+      return;
+    }
+    toast(`开始批量下载 ${extra.fromQueue ? '当前队列' : `${list.length} 首歌曲`}…`);
     try {
       const r = await post('/api/batch/download', { items, ...extra });
       toast(`批量下载完成：成功 ${r.succeeded} · 跳过 ${r.skipped} · 失败 ${r.failed}\n目录：${r.downloadDir}`);
@@ -4290,49 +5186,340 @@
   }
 
   let localBannerDismissed = false;
-  function updateLocalBanner(online) {
+  function updateLocalBanner() {
     const banner = $('localFirstBanner');
-    if (!banner) return;
-    const show = !isLocalServed() && !online && !localBannerDismissed;
-    banner.classList.toggle('hidden', !show);
+    if (banner) banner.classList.add('hidden'); // 浏览器本地模式已开箱即用，无需再弹阻塞式提示横幅
   }
 
   function setOnline(ok) {
     isOnline = Boolean(ok);
-    $('statusPill').classList.toggle('online', isOnline);
-    $('statusText').textContent = isOnline ? '已连接' : (apiBase ? '未连接本机服务' : '离线');
-    updateLocalBanner(isOnline);
+    const pill = $('statusPill');
+    if (engineMode === 'browser') {
+      pill.classList.add('online');
+      $('statusText').textContent = '浏览器本地模式';
+    } else {
+      pill.classList.toggle('online', isOnline);
+      $('statusText').textContent = isOnline ? '本机引擎已连接' : '本机引擎未启动';
+    }
+    updateLocalBanner();
   }
 
-  function connect() {
+  async function loadInitialBrowserFeed() {
+    if (engineMode !== 'browser' || searchResults.length) return;
+    try {
+      $('sourceStats').textContent = '正在加载开箱精选…';
+      const trending = await browserSearchAudius('', 20);
+      if (engineMode === 'browser' && !searchResults.length && trending.length) {
+        searchResults = trending;
+        $('sourceStats').textContent = `开箱即播 · Audius 热门 ${trending.length} 首（也可直接搜索或拖入本地音频）`;
+        renderActiveView();
+      }
+    } catch {
+      $('sourceStats').textContent = '输入关键词搜索，或直接拖入本地音频文件播放';
+    }
+  }
+
+  function startBrowserMode() {
     if (activeEventSource) {
       try { activeEventSource.close(); } catch {}
       activeEventSource = null;
     }
+    engineMode = 'browser';
+    setOnline(true);
+    applyState(browserSnapshot());
+    refreshLibrary();
+    renderSourcesUI();
+    loadInitialBrowserFeed();
+  }
+
+  function startServerMode() {
+    if (activeEventSource) {
+      try { activeEventSource.close(); } catch {}
+      activeEventSource = null;
+    }
+    engineMode = 'server';
     const es = new EventSource(apiUrl('/api/events'));
     activeEventSource = es;
     es.addEventListener('state', (e) => {
       try { applyState(JSON.parse(e.data)); setOnline(true); } catch {}
     });
-    es.onopen = () => { setOnline(true); refreshLibrary(); };
-    es.onerror = () => setOnline(false);
+    es.onopen = () => { setOnline(true); refreshLibrary(); renderSourcesUI(); };
+    es.onerror = () => {
+      setOnline(false);
+      // 自动模式若本机引擎离线，则平滑切回浏览器本地模式，保持开箱可用
+      if (enginePref === 'auto' && !isLocalServed()) {
+        startBrowserMode();
+      }
+    };
+  }
+
+  async function connect() {
+    if (enginePref === 'browser') {
+      startBrowserMode();
+      return;
+    }
+    if (isLocalServed() || enginePref === 'server') {
+      startServerMode();
+      return;
+    }
+    // 静态托管页（如 github.io）：先零延迟启动浏览器本地模式，同时静默探测本机引擎（900ms）
+    startBrowserMode();
+    if (apiBase) {
+      try {
+        const res = await fetch(apiUrl('/api/health'), { signal: AbortSignal.timeout(900) });
+        if (res.ok) {
+          const h = await res.json();
+          if (h?.ok && enginePref === 'auto') {
+            startServerMode();
+            toast('已自动连接到本机多源引擎');
+          }
+        }
+      } catch {
+        // 本机未运行 Node 引擎，安静留在开箱即用的浏览器本地模式
+      }
+    }
+  }
+
+  // Settings / Mode / Download / Backup Dialog
+  let dialogSelectedMode = engineMode;
+  let dialogSelectedDlMode = downloadMode;
+
+  function renderServerDialogUI() {
+    $('modeBrowserBtn').classList.toggle('active', dialogSelectedMode === 'browser');
+    $('modeServerBtn').classList.toggle('active', dialogSelectedMode === 'server');
+    $('engineModeHint').textContent = engineMode === 'browser' ? '当前：浏览器本地模式' : '当前：本机多源引擎';
+    $('serverUrlSection').classList.toggle('hidden', dialogSelectedMode === 'browser');
+    $('dlModeBrowserBtn').classList.toggle('primary', dialogSelectedDlMode === 'browser');
+    $('dlModeServerBtn').classList.toggle('primary', dialogSelectedDlMode === 'server');
+    $('localDataStats').textContent = `我的喜欢 ${favoritesList.length} 首 · 歌单 ${playlistsList.length} 个 · 历史 ${historyList.length} 条`;
   }
 
   $('statusPill').onclick = () => {
+    dialogSelectedMode = engineMode;
+    dialogSelectedDlMode = downloadMode;
     $('apiBaseInput').value = apiBase;
+    renderServerDialogUI();
     $('serverDialog').showModal();
-    $('apiBaseInput').focus();
   };
+  $('modeBrowserBtn').onclick = () => { dialogSelectedMode = 'browser'; dialogSelectedDlMode = 'browser'; renderServerDialogUI(); };
+  $('modeServerBtn').onclick = () => { dialogSelectedMode = 'server'; renderServerDialogUI(); };
+  $('dlModeBrowserBtn').onclick = () => { dialogSelectedDlMode = 'browser'; renderServerDialogUI(); };
+  $('dlModeServerBtn').onclick = () => { dialogSelectedDlMode = 'server'; renderServerDialogUI(); };
   $('apiPresetLocalBtn').onclick = () => { $('apiBaseInput').value = 'http://127.0.0.1:8765'; };
   $('apiPresetSameOriginBtn').onclick = () => { $('apiBaseInput').value = ''; };
+  $('copyLocalSetupBtn').onclick = () => copyText('git clone https://github.com/sakamoto-yuuto/glasswave.git && cd glasswave && npm install && npm start', '本机启动命令');
+
   $('saveApiBaseBtn').onclick = () => {
-    apiBase = normalizeApiBase($('apiBaseInput').value);
-    localStorage.setItem('music-agent-api-base', apiBase);
-    $('serverDialog').close();
-    currentToken = null;
-    connect();
-    toast(apiBase ? `已切换后端至 ${apiBase}` : '已切换为同源后端');
+    downloadMode = dialogSelectedDlMode;
+    localStorage.setItem('music-agent-dl-mode', downloadMode);
+    if (dialogSelectedMode === 'browser') {
+      enginePref = 'browser';
+      localStorage.setItem('music-agent-engine-pref', 'browser');
+      $('serverDialog').close();
+      currentToken = null;
+      startBrowserMode();
+      toast('已切换为浏览器本地模式（数据自动保存在浏览器本地）');
+    } else {
+      enginePref = 'server';
+      apiBase = normalizeApiBase($('apiBaseInput').value);
+      localStorage.setItem('music-agent-engine-pref', 'server');
+      localStorage.setItem('music-agent-api-base', apiBase);
+      $('serverDialog').close();
+      currentToken = null;
+      startServerMode();
+      toast(`正在连接本机多源引擎 ${apiBase || '(同源)'}…`);
+    }
   };
+
+  // JSON Backup Export & Import (Browser Local Data Portability)
+  $('exportBackupBtn').onclick = () => {
+    const payload = {
+      app: 'GlassWave',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      favorites: favoritesList,
+      playlists: playlistsList,
+      history: historyList
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `glasswave-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast(`已导出备份（喜欢 ${favoritesList.length} 首 · 歌单 ${playlistsList.length} 个）`);
+  };
+
+  $('importBackupBtn').onclick = () => $('importBackupInput').click();
+  $('importBackupInput').onchange = async () => {
+    const file = $('importBackupInput').files?.[0];
+    $('importBackupInput').value = '';
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      let favAdded = 0;
+      let plAdded = 0;
+      if (Array.isArray(data.favorites) && data.favorites.length) {
+        const r = await post('/api/favorites', { action: 'add', items: data.favorites });
+        favAdded = r.added || 0;
+      }
+      if (Array.isArray(data.playlists)) {
+        for (const pl of data.playlists) {
+          if (!pl?.name) continue;
+          await post('/api/playlists', { action: 'create', name: pl.name, description: pl.description || '', items: pl.tracks || [] });
+          plAdded++;
+        }
+      }
+      await refreshLibrary();
+      renderServerDialogUI();
+      toast(`恢复成功：导入喜欢 ${favAdded} 首 · 歌单 ${plAdded} 个`);
+    } catch (e) {
+      toast(`导入备份失败：${e.message}`);
+    }
+  };
+
+  // Local Audio Files Import (File Picker + Drag & Drop)
+  function parseLocalFileMeta(file) {
+    const raw = file.name.replace(/\.[^.]+$/, '').trim();
+    const parts = raw.split(/\s+[-—]\s+/);
+    const artist = parts.length >= 2 ? parts[0].trim() : '本地音频';
+    const name = parts.length >= 2 ? parts.slice(1).join(' - ').trim() : raw;
+    const ext = (file.name.match(/\.([a-z0-9]+)$/i)?.[1] || 'mp3').toLowerCase();
+    return { name: name || raw, artist, ext };
+  }
+
+  function probeAudioDuration(objectUrl) {
+    return new Promise((resolve) => {
+      const a = new Audio();
+      a.preload = 'metadata';
+      const done = (val) => { a.removeAttribute('src'); resolve(Number.isFinite(val) ? Math.round(val) : 0); };
+      a.onloadedmetadata = () => done(a.duration);
+      a.onerror = () => done(0);
+      a.src = objectUrl;
+    });
+  }
+
+  async function importLocalAudioFiles(fileList) {
+    const files = [...(fileList || [])].filter((f) => f.type.startsWith('audio/') || /\.(mp3|flac|m4a|wav|ogg|aac|opus)$/i.test(f.name));
+    if (!files.length) return toast('未检测到支持的音频文件（MP3 / FLAC / M4A / WAV / OGG）');
+    const imported = [];
+    for (const file of files) {
+      const { name, artist, ext } = parseLocalFileMeta(file);
+      const objectUrl = URL.createObjectURL(file);
+      const duration = await probeAudioDuration(objectUrl);
+      const id = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const track = {
+        id,
+        sourceId: id,
+        source: 'local',
+        sourceLabel: '本机音频',
+        uid: `local:${id}`,
+        name,
+        artists: [artist],
+        artistText: artist,
+        album: '本地文件',
+        coverUrl: '',
+        duration,
+        format: ext,
+        bitrateLabel: ext.toUpperCase(),
+        audioUrl: objectUrl
+      };
+      localAudioBlobs.set(track.uid, { objectUrl, file, track });
+      imported.push(track);
+    }
+    if (engineMode !== 'browser') {
+      engineMode = 'browser';
+      setOnline(true);
+      renderSourcesUI();
+    }
+    searchResults = [...imported, ...searchResults.filter((x) => !imported.some((n) => n.uid === x.uid))];
+    activeView = 'search';
+    $('sourceStats').textContent = `已导入 ${imported.length} 首本机音频（仅浏览器本地播放，不上传）`;
+    renderActiveView();
+    await playTrackList(imported, 0);
+    toast(`已导入并播放 ${imported.length} 首本地音频`);
+  }
+
+  $('importLocalFilesBtn').onclick = () => $('localAudioInput').click();
+  $('localAudioInput').onchange = () => {
+    if ($('localAudioInput').files?.length) importLocalAudioFiles($('localAudioInput').files);
+    $('localAudioInput').value = '';
+  };
+
+  let dragDepth = 0;
+  window.addEventListener('dragenter', (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    e.preventDefault();
+    dragDepth++;
+    $('dropOverlay').classList.add('active');
+  });
+  window.addEventListener('dragover', (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    e.preventDefault();
+  });
+  window.addEventListener('dragleave', () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) $('dropOverlay').classList.remove('active');
+  });
+  window.addEventListener('drop', (e) => {
+    if (!e.dataTransfer?.files?.length) return;
+    e.preventDefault();
+    dragDepth = 0;
+    $('dropOverlay').classList.remove('active');
+    importLocalAudioFiles(e.dataTransfer.files);
+  });
+
+  // Sleep Timer
+  function clearSleepTimer() {
+    sleepUntil = 0;
+    sleepStopAfterTrack = false;
+    if (sleepTimerInterval) { clearInterval(sleepTimerInterval); sleepTimerInterval = null; }
+    $('sleepPill').classList.add('hidden');
+    $('sleepBtn').classList.remove('active');
+  }
+
+  function tickSleepTimer() {
+    if (sleepStopAfterTrack) {
+      $('sleepText').textContent = '播完本首';
+      return;
+    }
+    const leftMs = sleepUntil - Date.now();
+    if (leftMs <= 0) {
+      clearSleepTimer();
+      post('/api/player/pause', {}).catch(() => {});
+      toast('睡眠定时已到，已自动暂停播放');
+      return;
+    }
+    $('sleepText').textContent = fmtTime(Math.ceil(leftMs / 1000));
+  }
+
+  $('sleepBtn').onclick = () => $('sleepDialog').showModal();
+  $('sleepPill').onclick = () => $('sleepDialog').showModal();
+  document.querySelectorAll('[data-sleep-min]').forEach((btn) => {
+    btn.onclick = () => {
+      const val = btn.dataset.sleepMin;
+      clearSleepTimer();
+      $('sleepDialog').close();
+      if (val === '0') return toast('已关闭睡眠定时');
+      if (val === 'track') {
+        sleepStopAfterTrack = true;
+        $('sleepPill').classList.remove('hidden');
+        $('sleepBtn').classList.add('active');
+        $('sleepText').textContent = '播完本首';
+        return toast('已设为播完当前歌曲后自动暂停');
+      }
+      const mins = Number(val);
+      sleepUntil = Date.now() + mins * 60 * 1000;
+      $('sleepPill').classList.remove('hidden');
+      $('sleepBtn').classList.add('active');
+      tickSleepTimer();
+      sleepTimerInterval = setInterval(tickSleepTimer, 1000);
+      toast(`睡眠定时已开启：${mins} 分钟后自动暂停`);
+    };
+  });
 
   // -------------------------------------------------------------------------
   // Dialog Events
@@ -4693,6 +5880,12 @@
   });
 
   audio.addEventListener('ended', () => {
+    if (sleepStopAfterTrack && engineMode === 'server') {
+      clearSleepTimer();
+      post('/api/player/pause', {}).catch(() => {});
+      toast('已按睡眠定时在曲终暂停播放');
+      return;
+    }
     post('/api/player/ended', {}).catch((e) => toast(e.message));
   });
 
@@ -4777,7 +5970,8 @@
   $('copyQuickCmdBtn').onclick = () => copyText($('localQuickCmd').textContent, '启动命令');
 
   updateRangeFill($('volume'));
-  updateLocalBanner(false);
+  updateLocalBanner();
+  renderSearchHistory();
   applyCover($('nowCoverFallback'), $('nowCover'), '', 'idle');
   applyCover($('miniCoverFallback'), $('miniCover'), '', 'idle');
   applyCover($('stageCoverFallback'), $('stageCover'), '', 'idle');
@@ -4785,7 +5979,9 @@
   renderActiveView();
   connect();
   if (pendingExternalApiPrompt) {
+    dialogSelectedMode = 'server';
     $('apiBaseInput').value = pendingExternalApiPrompt;
+    renderServerDialogUI();
     $('serverDialog').showModal();
   }
 })();
