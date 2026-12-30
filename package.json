@@ -1,0 +1,28 @@
+{
+  "name": "glasswave",
+  "version": "0.2.0",
+  "description": "Local-first multi-source music player with SVG Liquid Glass Web UI, CLI, and Agent-friendly MCP server.",
+  "license": "MIT",
+  "type": "commonjs",
+  "homepage": "https://sakamoto-yuuto.github.io/glasswave/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sakamoto-yuuto/glasswave.git"
+  },
+  "main": "src/server.js",
+  "bin": {
+    "music-agent": "bin/music-agent.js",
+    "glasswave": "bin/music-agent.js"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "cli": "node src/cli.js",
+    "mcp": "node src/cli.js mcp"
+  },
+  "dependencies": {
+    "@unblockneteasemusic/server": "^0.30.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

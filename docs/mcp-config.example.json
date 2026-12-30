@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "music-agent": {
+      "command": "music-agent",
+      "args": ["mcp"]
+    }
+  }
+}

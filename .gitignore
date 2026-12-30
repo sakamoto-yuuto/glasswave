@@ -1,0 +1,13 @@
+node_modules/
+.DS_Store
+*.log
+.env
+.env.*
+*cookie*.txt
+.music-agent/
+state.json
+library.json
+chrome-profile/
+*.part
+docs/research/
+docs/research.md
